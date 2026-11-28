@@ -1,84 +1,53 @@
-# Web Clipper Manager — project instructions for agents
+# Project Operating Instructions (`AGENTS.md`)
+> **Notice:** This project inherits the user profile, confirmation gates, OS-default vs. Shared Libraries/Ecosystem Registry rules, GitHub-First CI/CD defaults, Top-Secret Local-Only rules, closed-loop `AUDITS.md`/`UIUX.md` and `Downloads\` report routing, pre-commit doc sync, and visual/doc standards from the master `AGENTS.md`. Those rules are **not** repeated here.
 
-Project-specific. These decisions are carried over on purpose. Read this and
-`SCOPE.md` before changing anything.
+## 1. Repository Classification & Tech Stack
+* **Project Name:** Web Clipper Manager
+* **Verification Mode:** `[GitHub-First (Remote Configured)]` — `origin` is `github.com/Mostakim2005/web-clipper-manager`
+* **Runtime / Language:** Node.js 20+; JavaScript only. ES modules inside the extension, CommonJS in the local service. No TypeScript, no bundler.
+* **Framework / Host:** Chromium Manifest V3 extension (vanilla DOM, classic content scripts injected on demand) plus a Node loopback HTTP service.
+* **Target OS / Build Output:** Developed on Windows x64. Ships as an unpacked `extension/` folder, or a packed `.crx` (`msedge.exe --pack-extension`). There is no `.exe` build.
+* **Shared Libraries & Local Ports:** No shared JS/WASM assets from `%LOCALAPPDATA%\SharedLibraries`. Local service listens on `127.0.0.1:8787` (`OMNI_PORT` overrides); tests use `8797`/`8799`.
+* **Current Version:** `1.0.0` in both `package.json` and `extension/manifest.json` — these two must stay in lockstep.
 
-## Read in this order
+## 2. Verification & Build Commands (Mirrored in CI)
+* **Install:** `npm ci`
+* **Format & Lint:** `npm run test:syntax` — no linter is configured; this parses every extension file and resolves every manifest reference instead.
+* **Static Type Check:** None — plain JavaScript, no TypeScript.
+* **Unit Tests:** `npm test` (jsdom: Readability + Turndown + all adapters + full note render)
+* **Integration Tests:** `npm run test:service` (boot, save, traversal guard, backup, inlining)
+* **Accessibility / Markup Tests:** `npm run test:a11y`
+* **Full Local Gate:** `npm run test:all` (syntax → a11y → unit → service)
+* **Real-Browser PDF:** `npm run test:pdf` — Windows only, needs installed Edge/Chrome
+* **Security & Secret Scan:** `npm audit --audit-level=high`
+* **Build & Smoke Test:** CI validates `manifest.json` parses, its version matches `package.json`, and every referenced file exists.
+* **Structure & Doc Parity:** Built-in Stage 8/9 check in `.github/workflows/ci.yml` (UTF-8 no-BOM, doc headers, `[TYPE: Slug]` cross-links, live `path :: symbol` anchors, no HTML in `docs/`).
 
-1. `SCOPE.md` — what is in and out. Authoritative. Wins over every other file.
-2. `docs/PRODUCT.md` — what the tool must do and feel like, feature by feature.
-3. `docs/DECISIONS_AND_TRAPS.md` — why it is built this way, and the landmines.
-4. `docs/ARCHITECTURE.md` — data flow, subsystems, verification, recipes.
-5. `HANDOFF.md` — file map, function anchors, settings schema, known edges.
+## 3. Repository Directory Structure & Conventions
+* `.github/workflows/` — GitHub Actions CI (`ci.yml` on push/PR, patch-ready failure report artifact).
+* `extension/` — the loadable MV3 extension. `manifest.json` pins the extension ID via `key`.
+* `extension/src/background.js` — message router, service calls, CDP capture, PDF/PNG/HTML export.
+* `extension/src/content/` — `lib.js` (shared `globalThis.OC` helpers) then `extract.js` (source adapters). Load order is fixed in `CONTENT_FILES`.
+* `extension/src/lib/` — `render.js` (pure `Clip` → Markdown), `settings.js` (defaults + storage), `rpc.js` (page → worker helper).
+* `extension/src/pages/` — popup and options (also the side-panel page).
+* `extension/src/vendor/` — Readability, Turndown, Turndown GFM, marked. Vendored; no remote code.
+* `local-service/` — loopback HTTP service (`host.js`) and `start.cmd`.
+* `test/` — jsdom fixtures plus service, PDF, accessibility and syntax suites.
+* `tools/` — icon and key generators, autostart installer. `tools/extension-key.json` is git-ignored.
+* `docs/` — the interconnected suite (`PRODUCT.md`, `ARCHITECTURE.md`, `DECISIONS_AND_TRAPS.md`, `modules/`). Scan with `grep -n -A 1 "^### \[" docs/` and read only the matched slice.
+* `preview/` — on-demand HTML visual dashboards. Never put HTML inside `docs/`.
 
-Every section in `docs/` carries a `### [TYPE: Slug] | Aliases: …` header and a
-one-line summary directly beneath it. Search those first; read a full section only
-when the task touches it.
-
-## Hard rules
-
-- **One `Clip` object, one renderer.** Adapters never emit Markdown. This is what
-  keeps "same format for every source" true.
-- **Do not add anything `SCOPE.md` excludes.** No new sources, output formats,
-  destinations, or browsers. If one seems necessary, ask first; do not add it and
-  mention it afterwards.
-- **No AI, no tagging, no search, no highlights, no reading status.** The owner
-  does those in-house, downstream of this tool. Do not build filing logic.
-- **The Obsidian note format and destination layout are decided.** See
-  `SCOPE.md` (Updated 2026-11-07). Save targets a single configured folder in
-  the vault (`Web Clipper Manager` or `Web Clipping`) with a Quick Save toggle
-  or manual folder selection. Engagement callouts are dropped.
-- **YouTube is removed from scope.** The owner embeds YouTube natively or handles
-  it through separate workflows; do not build a YouTube adapter.
-- **Telegram is one note per message.** Public channels only (`t.me/s/<channel>`),
-  no login, no chat export, no complex append/merge engine.
-- **Do not reintroduce rejected ideas.** YouTube, Bluesky, Mastodon, Hacker News,
-  Notion, Logseq, Joplin, WARC, EPUB, DOCX, JSON/CSV export, Safari, Firefox and
-  the automation layer were considered and removed. They are not "easy wins".
-- **The `omni-` prefix is data, not branding.** The product is called Web Clipper
-  Manager, but note IDs and asset filenames keep `omni-` because the prefix is
-  stored in every note already in a vault.
-
-## Before claiming work is done
-
-```powershell
-npm run test:all    # syntax + accessibility + extraction/render + service
-npm run test:pdf    # real PDF through installed Edge
-```
-
-Both must pass. Then update `HANDOFF.md` with any changed function names, new
-files, and new decisions — and, when intent, architecture or a trap changed, the
-matching `docs/` file and `docs/VISUAL_GUIDE.html`. A future session must be able
-to resume from `HANDOFF.md` alone.
-
-Use the `edit`/`write` tools for source files. Do not rewrite them with a
-PowerShell `Get-Content`/`Set-Content` round trip: it decodes UTF-8 as ANSI and
-mangles em dashes and arrows. There is a `[TRAP]` entry about exactly this.
-
-## Current state
-
-v0.3.1. Five-source clipper, four of five built (Article, Facebook, Twitter/X,
-Reddit). 106 automated assertions. Manifest packs to a valid ~89 KB CRX. Loads
-unpacked in Edge or Chrome.
-
-**Updated 2026-11-07.** The 5 open questions have been answered. Scope and plan
-are updated.
-
-## Next work
-
-Telegram adapter, as specified in `SCOPE.md`. Public channels only (`t.me/s/<channel>`),
-one note per message; no private chat export, no login. Also update `render.js` to
-remove the engagement callout and wire the Quick Save / vault folder selection options.
-
-## Conventions that exist on purpose
-
-- Classic content scripts sharing `globalThis.OC`, loaded in a fixed order.
-  MV3 content scripts cannot be ES modules and there is no bundler.
-- `@@IMG:n@@` tokens in `clip.body`; the background service worker resolves them
-  to wikilinks, relative Markdown, or remote URLs.
-- `asset://name` is the contract between the renderer, the PDF exporter and the
-  HTML exporter.
-- Loopback HTTP for vault writes, not Chrome native messaging.
-- The debugger is attached per operation and always detached in `finally`.
-- Hand-rolled YAML serializer; do not swap in a generic stringifier.
-- Back up edited notes instead of overwriting them.
+## 4. Critical Trap Pointers (1-Line Warnings Only)
+* **`[TRAP: Content-Script-Load-Order]`:** Never reorder `CONTENT_FILES` or module-ise the content scripts; `globalThis.OC` is built by execution order — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Never-Leave-The-Debugger-Attached]`:** Never attach `chrome.debugger` outside `withDebugger`; a leaked session leaves a banner and blocks the next capture — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Path-Traversal-Guards]`:** Never join a caller-supplied path without `assertInside`/`safeJoin` — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Service-Must-Bind-Loopback-Only]`:** Never bind the service to `0.0.0.0` or widen its accepted origins — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Metadata-Fetch-Host-Allowlist]`:** Never add hosts to `FETCH_JSON_ALLOWED_HOSTS` casually; the worker fetches with extension privileges — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Omni-Prefix-Is-Data-Not-Branding]`:** Never rename the `omni-` note-ID and asset prefix; it is already stored in the vault — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Editing-Source-Files-With-PowerShell-Defaults]`:** Never rewrite source with PowerShell `Set-Content` defaults; it mangles em dashes and arrows — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Adapters-Must-Not-Emit-Markdown]`:** Never format note text inside an adapter; only `renderNote` formats — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Renderer-Follows-Owner-Decisions]`:** Never re-add engagement callouts, per-source subfolder trees or YouTube — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Rejected-Features-Are-Not-Easy-Wins]`:** Never add a source, format, destination or browser that `docs/PRODUCT.md` lists as removed — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Facebook-Extraction-Is-Heuristic]`:** Never target generated Facebook class names; keep structural scoring — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Storage-Key-Rename-Breaks-Settings]`:** Never rename a `DEFAULTS` key without a storage migration — see `docs/DECISIONS_AND_TRAPS.md`.
+* **`[TRAP: Windows-Symlink-Privilege-In-Tests]`:** Never create directory symlinks without `'junction'` on win32 — see `docs/DECISIONS_AND_TRAPS.md`.

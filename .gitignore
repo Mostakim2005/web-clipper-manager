@@ -34,3 +34,7 @@ coverage/
 # Test scratch output
 test/tmp/
 test/output/
+
+# CI scratch output (never commit logs or patch-ready failure reports)
+.ci-logs/
+.ci-report/

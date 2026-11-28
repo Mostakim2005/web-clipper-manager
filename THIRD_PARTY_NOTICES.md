@@ -15,20 +15,34 @@ verbatim as part of the extension. Their licence texts sit next to the code.
 | [Readability](https://github.com/mozilla/readability) 0.6.0 | Apache-2.0 | © 2010 Arc90 Inc; maintained by Mozilla | Article main-content extraction | [`LICENSE.readability.md`](extension/src/vendor/LICENSE.readability.md) · [upstream](https://www.apache.org/licenses/LICENSE-2.0) |
 | [Turndown](https://github.com/mixmark-io/turndown) 7.2.4 | MIT | © 2017 Dom Christie | HTML → Markdown conversion | [`LICENSE.turndown.md`](extension/src/vendor/LICENSE.turndown.md) · [upstream](https://github.com/mixmark-io/turndown/blob/master/LICENSE) |
 | [turndown-plugin-gfm](https://github.com/mixmark-io/turndown-plugin-gfm) 1.0.2 | MIT | © 2017 Dom Christie | GFM tables, strikethrough, task lists | [`LICENSE.turndown-gfm.md`](extension/src/vendor/LICENSE.turndown-gfm.md) · [upstream](https://github.com/mixmark-io/turndown-plugin-gfm/blob/master/LICENSE) |
-| [marked](https://github.com/markedjs/marked) | MIT | © 2011-2024 Christopher Jeffrey and contributors | Markdown → HTML for note PDF and HTML archive | [upstream](https://github.com/markedjs/marked/blob/master/LICENSE.md) |
+| [marked](https://github.com/markedjs/marked) 18.1.2 | MIT | © 2011-2024 Christopher Jeffrey and contributors | Markdown → HTML for the note PDF and the HTML archive | [upstream](https://github.com/markedjs/marked/blob/master/LICENSE.md) |
 
-> The vendored copies are pinned at the versions recorded above. Replacing one
-> means updating both the file and this table.
+> The vendored copies are pinned at the versions recorded above, and the
+> `marked` bundle reports `18.1.2` in its own banner. Regenerating or replacing
+> one means updating both the file and this table.
 
-## Build / test only — not shipped
+## Runtime — local service only, not bundled in the extension
 
-These are development dependencies. They are not included in the loaded
-extension or in any released artifact.
+`local-service/host.js` requires this at runtime to render a note PDF. It is a
+production dependency of the Node service and is never packed into the
+extension or its CRX.
 
 | Project | Licence | Copyright | Used for | Licence text |
 | --- | --- | --- | --- | --- |
-| [jsdom](https://github.com/jsdom/jsdom) | MIT | © 2010 Elijah Insua and contributors | Runs the extraction pipeline against HTML fixtures in tests | [upstream](https://github.com/jsdom/jsdom/blob/main/LICENSE.txt) |
-| [puppeteer-core](https://github.com/puppeteer/puppeteer) | Apache-2.0 | © 2017 Google Inc. and contributors | Local-service runtime dependency: drives installed Edge/Chrome for Note PDF export | [upstream](https://www.apache.org/licenses/LICENSE-2.0) |
+| [puppeteer-core](https://github.com/puppeteer/puppeteer) 25.x | Apache-2.0 | © 2017 Google Inc. and contributors | Drives the installed Edge/Chrome to print the note PDF | [upstream](https://www.apache.org/licenses/LICENSE-2.0) |
+
+## Build / test only — not shipped
+
+These are development dependencies. They are never included in the loaded
+extension, the local service or any released artifact.
+
+| Project | Licence | Copyright | Used for | Licence text |
+| --- | --- | --- | --- | --- |
+| [jsdom](https://github.com/jsdom/jsdom) 27.x | MIT | © 2010 Elijah Insua and contributors | Runs extraction and markup assertions against HTML fixtures | [upstream](https://github.com/jsdom/jsdom/blob/main/LICENSE.txt) |
+| [@mozilla/readability](https://github.com/mozilla/readability) 0.6.x | Apache-2.0 | © 2010 Arc90 Inc; maintained by Mozilla | Declared alongside the vendored copy for local regeneration and parity | [upstream](https://www.apache.org/licenses/LICENSE-2.0) |
+| [turndown](https://github.com/mixmark-io/turndown) 7.2.x | MIT | © 2017 Dom Christie | Declared alongside the vendored copy for local regeneration and parity | [upstream](https://github.com/mixmark-io/turndown/blob/master/LICENSE) |
+| [turndown-plugin-gfm](https://github.com/mixmark-io/turndown-plugin-gfm) 1.0.x | MIT | © 2017 Dom Christie | Declared alongside the vendored copy for local parity | [upstream](https://github.com/mixmark-io/turndown-plugin-gfm/blob/master/LICENSE) |
+| [marked](https://github.com/markedjs/marked) 16.4.x | MIT | © 2011-2024 Christopher Jeffrey and contributors | Declared dependency only; the shipping code imports the vendored 18.1.2 bundle | [upstream](https://github.com/markedjs/marked/blob/master/LICENSE.md) |
 
 ## Fonts, icons and assets
 
