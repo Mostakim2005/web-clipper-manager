@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Reddit DOM fallback fixture</title>
+  </head>
+  <body>
+    <shreddit-post
+      post-title="DOM Fallback Test Post"
+      author="dom_op"
+      subreddit-prefixed-name="r/electronics"
+      created-timestamp="2026-12-15T12:00:00Z"
+      content-href="https://example.com/datasheet"
+      permalink="/r/electronics/comments/xyz999/dom_fallback_test_post/"
+    >
+      <div slot="text-body">
+        <p>Testing fallback when Reddit JSON returns 429.</p>
+      </div>
+      <img src="https://i.redd.it/sample123.png" width="600" height="400" alt="Schematic" />
+    </shreddit-post>
+    <shreddit-comment thingid="t1_c1" author="helper1" depth="0">
+      <div slot="comment"><p>Check the pinout first.</p></div>
+    </shreddit-comment>
+    <shreddit-comment thingid="t1_c2" parentid="t1_c1" author="helper2" depth="1">
+      <div slot="comment"><p>Good catch on pin 4.</p></div>
+    </shreddit-comment>
+  </body>
+</html>

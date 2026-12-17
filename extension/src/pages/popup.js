@@ -19,21 +19,38 @@ const ui = {
   saved: $('saved'),
 };
 
-const state = { tabId: null, notePath: '', assetDir: '', assets: [], hasHost: false, vaultPath: '' };
+const state = {
+  tabId: null,
+  notePath: '',
+  assetDir: '',
+  assets: [],
+  hasHost: false,
+  vaultPath: '',
+  xrefId: '',
+  source: 'article',
+  capabilities: { ytDlp: false, ragManager: false, secretsLoaded: false },
+  allowTier2WhisperFallback: false,
+  commentCandidates: [],
+};
 
 const SOURCE_LABEL = {
   facebook: 'Facebook',
   twitter: 'Twitter / X',
   reddit: 'Reddit',
+  youtube: 'YouTube',
+  telegram: 'Telegram',
   article: 'Article',
 };
 
 function detectSource(url) {
   try {
-    const host = new URL(url).hostname;
+    const parsed = new URL(url);
+    const host = parsed.hostname;
     if (/(^|\.)facebook\.com$/i.test(host)) return 'facebook';
     if (/(^|\.)(twitter|x)\.com$/i.test(host)) return 'twitter';
     if (/(^|\.)reddit\.com$/i.test(host)) return 'reddit';
+    if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(host)) return 'youtube';
+    if (/(^|\.)t\.me$/i.test(host) && /^\/s\//i.test(parsed.pathname)) return 'telegram';
   } catch {
     /* ignore */
   }
@@ -84,17 +101,21 @@ async function downloadDataUrl(dataUrl, filename) {
 async function init() {
   const settings = await getSettings();
   state.vaultPath = settings.vaultPath || '';
+  state.allowTier2WhisperFallback = Boolean(settings.allowTier2WhisperFallback);
   if ($('quickSave')) $('quickSave').checked = settings.quickSave !== false;
+  if ($('timestampsToggle')) $('timestampsToggle').checked = Boolean(settings.includeTranscriptTimestamps);
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   state.tabId = tab?.id ?? null;
 
   const source = detectSource(tab?.url || '');
+  state.source = source;
   ui.sourceBadge.textContent = SOURCE_LABEL[source];
   ui.pageTitle.textContent = tab?.title || '';
 
   try {
     const host = await send('HOST_STATUS');
     const usable = Boolean(host?.ok);
+    state.capabilities = host?.capabilities || state.capabilities;
     ui.hostHint.classList.toggle('hidden', usable);
     $('reconnectBtn')?.classList.toggle('hidden', usable);
     if (!usable) {
@@ -107,6 +128,133 @@ async function init() {
   }
 }
 
+function selectedCommentIdsFromDom() {
+  return [...document.querySelectorAll('#commentsList input[type="checkbox"]:checked')].map((el) => el.value);
+}
+
+function updateCommentsSummary() {
+  const total = state.commentCandidates.length;
+  const count = selectedCommentIdsFromDom().length;
+  $('commentsSummary').textContent = total
+    ? `Comments (${count} of ${total} selected)`
+    : 'Comments (pick on page)';
+}
+
+function renderCommentsPanel(clip) {
+  const panel = $('commentsPanel');
+  const list = $('commentsList');
+  const canPickComments = ['reddit', 'facebook', 'youtube'].includes(clip.source);
+  state.commentCandidates = Array.isArray(clip.commentCandidates) ? clip.commentCandidates : [];
+
+  if (!canPickComments) {
+    panel.classList.add('hidden');
+    list.innerHTML = '';
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  list.innerHTML = '';
+  for (const item of state.commentCandidates) {
+    const label = document.createElement('label');
+    label.className = 'check-item';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = item.id;
+    input.checked = Boolean(item.selected);
+    input.addEventListener('change', () => rebuildPreview());
+    const text = document.createElement('span');
+    const prefix = item.handle || item.author || 'Comment';
+    const snippet = String(item.body || '').replace(/\s+/g, ' ').slice(0, 110);
+    text.textContent = `${prefix}: ${snippet}`;
+    label.append(input, text);
+    list.appendChild(label);
+  }
+  updateCommentsSummary();
+}
+
+function renderTranscriptPanel(result) {
+  const panel = $('transcriptPanel');
+  const statusEl = $('transcriptStatus');
+  const whisperBtn = $('whisperBtn');
+  const clip = result.clip || {};
+
+  if (!clip.media?.hasVideo && !clip.transcript) {
+    panel.classList.add('hidden');
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  const ts = result.transcriptStatus || 'skipped';
+  if (clip.transcript) {
+    const tierText = clip.transcript.tier === 2 ? 'Tier 2 · Groq Whisper v3' : 'Tier 1 · Native captions';
+    statusEl.textContent = clip.transcript.language ? `${tierText} (${clip.transcript.language})` : tierText;
+    whisperBtn.classList.add('hidden');
+  } else if (ts === 'no_captions') {
+    statusEl.textContent = 'No native subtitles found.';
+    whisperBtn.classList.remove('hidden');
+    whisperBtn.dataset.armed = '';
+    whisperBtn.textContent = 'Transcribe via Groq Whisper (Tier 2)';
+    const ragOk = Boolean((result.capabilities || state.capabilities)?.ragManager);
+    whisperBtn.disabled = !state.allowTier2WhisperFallback || !ragOk;
+    if (!state.allowTier2WhisperFallback) {
+      whisperBtn.title = 'Enable Tier 2 Whisper fallback in Options first';
+    } else if (!ragOk) {
+      whisperBtn.title = 'RAG Manager (:27130) is offline';
+    } else {
+      whisperBtn.title = 'Last-resort transcription via RAG Manager Groq Whisper v3';
+    }
+  } else if (ts === 'offline') {
+    statusEl.textContent = 'Local service offline — captions skipped.';
+    whisperBtn.classList.add('hidden');
+  } else {
+    statusEl.textContent = `Transcript: ${ts}`;
+    whisperBtn.classList.add('hidden');
+  }
+}
+
+function renderTelegramBatchPanel(clip) {
+  const panel = $('telegramBatchPanel');
+  const list = $('telegramList');
+  const messages = clip.extra?.telegramMessages;
+
+  if (clip.source !== 'telegram' || !Array.isArray(messages) || messages.length <= 1) {
+    panel.classList.add('hidden');
+    list.innerHTML = '';
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  $('telegramSummary').textContent = `Telegram messages (${messages.length} loaded)`;
+  list.innerHTML = '';
+  for (const msg of messages) {
+    const label = document.createElement('label');
+    label.className = 'check-item';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = msg.id;
+    input.checked = msg.id === clip.extra?.telegramPostId;
+    const text = document.createElement('span');
+    text.textContent = `${msg.id}: ${msg.preview}`;
+    label.append(input, text);
+    list.appendChild(label);
+  }
+}
+
+async function rebuildPreview() {
+  updateCommentsSummary();
+  try {
+    const res = await send('REBUILD_PREVIEW', {
+      tabId: state.tabId,
+      selectedCommentIds: selectedCommentIdsFromDom(),
+      includeTranscriptTimestamps: Boolean($('timestampsToggle')?.checked),
+    });
+    ui.markdown.value = res.markdown;
+    if (!$('renderedPreview').classList.contains('hidden')) setPreviewMode(true);
+  } catch (error) {
+    notice(`Preview update failed: ${error.message}`, true);
+  }
+}
+
 async function capture() {
   show('loading');
   try {
@@ -115,11 +263,14 @@ async function capture() {
     state.assetDir = result.assetDir || '';
     state.assets = result.assets || [];
     state.hasHost = Boolean(result.hasHost);
+    state.xrefId = result.xrefId || '';
+    if (result.capabilities) state.capabilities = result.capabilities;
 
     ui.notePath.value = result.notePath;
     ui.markdown.value = result.markdown;
 
     const clip = result.clip || {};
+    state.source = clip.source || state.source;
     const bits = [
       SOURCE_LABEL[clip.source] || clip.source,
       `${(clip.imageCount ?? 0)} image(s)`,
@@ -130,6 +281,10 @@ async function capture() {
     }
     bits.push(`assets → ${state.assetDir || '.'}`);
     ui.stats.textContent = bits.join('  ·  ');
+
+    renderTranscriptPanel(result);
+    renderCommentsPanel(clip);
+    renderTelegramBatchPanel(clip);
 
     const dupEl = $('duplicateBanner');
     if (dupEl) {
@@ -194,9 +349,11 @@ async function save() {
       assets: state.assets,
       assetFolder: state.assetDir,
       overwrite: Boolean($('overwriteToggle')?.checked),
+      ragMeta: state.xrefId ? { xrefId: state.xrefId } : null,
     });
+    const ragBit = result.ragSync?.status === 'synced' ? ' · RAG indexed' : '';
     notice(
-      `Saved → ${result.notePath}${result.assetsWritten ? ` · ${result.assetsWritten} image(s) saved` : ''}`
+      `Saved → ${result.notePath}${result.assetsWritten ? ` · ${result.assetsWritten} image(s) saved` : ''}${ragBit}`
     );
   } catch (error) {
     notice(`Save failed: ${error.message}`, true);
@@ -343,6 +500,76 @@ $('html').addEventListener('click', exportHtml);
 $('copy').addEventListener('click', copy);
 $('pickFolder').addEventListener('click', pickFolder);
 $('quickSave').addEventListener('change', (e) => setSettings({ quickSave: e.target.checked }));
+$('timestampsToggle').addEventListener('change', () => rebuildPreview());
+$('commentsTop5').addEventListener('click', () => {
+  [...document.querySelectorAll('#commentsList input[type="checkbox"]')].forEach((el, idx) => {
+    el.checked = idx < 5;
+  });
+  rebuildPreview();
+});
+$('commentsNone').addEventListener('click', () => {
+  [...document.querySelectorAll('#commentsList input[type="checkbox"]')].forEach((el) => {
+    el.checked = false;
+  });
+  rebuildPreview();
+});
+$('pickCommentsBtn').addEventListener('click', async () => {
+  try {
+    await send('START_COMMENT_PICKER', { tabId: state.tabId, source: state.source });
+    notice('Click comments on the page, then click Capture again (or press Esc).');
+  } catch (error) {
+    notice(`Comment picker failed: ${error.message}`, true);
+  }
+});
+$('whisperBtn').addEventListener('click', async () => {
+  const btn = $('whisperBtn');
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Click again to confirm Groq Whisper (uses quota)';
+    return;
+  }
+  setBusy(true);
+  btn.disabled = true;
+  notice('Transcribing audio via RAG Manager Groq Whisper v3…');
+  try {
+    const res = await send('TRANSCRIPT_TIER2', { tabId: state.tabId });
+    ui.markdown.value = res.markdown;
+    if (!$('renderedPreview').classList.contains('hidden')) setPreviewMode(true);
+    renderTranscriptPanel({
+      transcriptStatus: 'ok',
+      clip: { media: { hasVideo: true }, transcript: res.transcript },
+    });
+    notice('Tier 2 Groq Whisper transcript added to preview.');
+  } catch (error) {
+    btn.dataset.armed = '';
+    btn.textContent = 'Transcribe via Groq Whisper (Tier 2)';
+    btn.disabled = false;
+    notice(`Whisper failed: ${error.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+});
+$('saveBatchBtn').addEventListener('click', async () => {
+  const selectedIds = [...document.querySelectorAll('#telegramList input[type="checkbox"]:checked')].map(
+    (el) => el.value
+  );
+  if (!selectedIds.length) {
+    notice('Select at least one Telegram message first.', true);
+    return;
+  }
+  setBusy(true);
+  notice(`Saving ${selectedIds.length} Telegram message(s) as separate notes…`);
+  try {
+    const built = await send('BUILD', { tabId: state.tabId, options: { telegramPostIds: selectedIds } });
+    const res = await send('SAVE_BATCH', { items: built.batchItems || [] });
+    const warn = res.failures?.length ? ` (${res.failures.length} failed)` : '';
+    notice(`Batch saved ${res.savedCount} note(s)${warn}.`, Boolean(res.failures?.length));
+  } catch (error) {
+    notice(`Batch save failed: ${error.message}`, true);
+  } finally {
+    setBusy(false);
+  }
+});
 function setPreviewMode(rendered) {
   $('viewRaw').classList.toggle('active', !rendered);
   $('viewRendered').classList.toggle('active', rendered);

@@ -9,12 +9,24 @@ const TEXT_FIELDS = [
   'notesFolder',
   'attachmentFolder',
   'filenameTemplate',
+  'transcriptLanguages',
   'serviceUrl',
   'serviceToken',
 ];
 const SELECT_FIELDS = ['attachmentMode', 'embedStyle', 'imageFormat'];
-const NUMBER_FIELDS = ['embedWidth'];
-const TOGGLES = ['includeId', 'includeSourceCallout', 'quickSave', 'useFxTwitterMetadata', 'preferNativeHost'];
+const NUMBER_FIELDS = ['embedWidth', 'whisperMaxMinutes'];
+const TOGGLES = [
+  'includeId',
+  'includeSourceCallout',
+  'quickSave',
+  'useFxTwitterMetadata',
+  'preferNativeHost',
+  'autoFetchNativeTranscript',
+  'includeTranscriptTimestamps',
+  'allowTier2WhisperFallback',
+  'emitXrefId',
+  'syncToRagOnSave',
+];
 
 function status(message, warn = false) {
   const el = $('status');
@@ -82,7 +94,9 @@ async function refreshHostStatus() {
     const host = await send('HOST_STATUS');
     if (host.ok) {
       el.className = 'notice';
-      el.textContent = `Local service connected (v${host.version || '?'}). Images, vault writes, PDF and HTML are available.`;
+      const cap = host.capabilities || {};
+      const capText = `yt-dlp: ${cap.ytDlp ? 'ready' : 'missing'} · RAG Manager: ${cap.ragManager ? 'online' : 'offline'}`;
+      el.textContent = `Local service connected (v${host.version || '?'}). ${capText}.`;
     } else {
       el.className = 'notice warn';
       el.textContent = `Local service not running (${host.reason}). Start it with local-service\\start.cmd.`;
@@ -186,6 +200,8 @@ async function save() {
   }
   patch.embedWidth = Math.max(0, Math.min(4000, Math.round(patch.embedWidth || 0)));
   $('embedWidth').value = patch.embedWidth;
+  patch.whisperMaxMinutes = Math.max(1, Math.min(60, Math.round(patch.whisperMaxMinutes || 30)));
+  $('whisperMaxMinutes').value = patch.whisperMaxMinutes;
 
   // Paths are stored POSIX-style; the service normalises backslashes anyway.
   patch.notesFolder = patch.notesFolder.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');

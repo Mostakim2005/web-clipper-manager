@@ -19,6 +19,17 @@ export const DEFAULTS = {
   imageFormat: 'png', // png | jpeg
   useFxTwitterMetadata: true,
 
+  // Transcripts (2-tier: native subs first; Whisper Tier 2 strictly last resort)
+  autoFetchNativeTranscript: true,
+  transcriptLanguages: 'en,bn',
+  includeTranscriptTimestamps: false,
+  allowTier2WhisperFallback: false,
+  whisperMaxMinutes: 30,
+
+  // Pentagram / RAG Manager interop (tokens live strictly on disk in host.js)
+  emitXrefId: true,
+  syncToRagOnSave: false,
+
   // Service
   serviceUrl: 'http://127.0.0.1:8787',
   serviceToken: '',

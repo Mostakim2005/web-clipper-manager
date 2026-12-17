@@ -18,7 +18,7 @@ function walk(dir) {
   });
 }
 
-const files = [...walk(EXT), path.join(ROOT, 'local-service', 'host.js')];
+const files = [...walk(EXT), ...walk(path.join(ROOT, 'local-service'))];
 let failed = 0;
 
 for (const file of files) {

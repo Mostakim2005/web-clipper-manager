@@ -2,10 +2,10 @@
 Permanent source of truth for what Web Clipper Manager must do and feel like, linking every active feature to its architecture flow, trap guards, and verification command. *(Implementation code anchors live in `docs/ARCHITECTURE.md`.)*
 
 ## 1. Core Vision & User Experience Intent
-* **What This App Does (Plain English):** It takes the page you are looking at — an article, a Facebook post, a Twitter/X post, a Reddit thread, a highlighted passage, and next a Telegram channel message — and saves it into Obsidian as one note in one consistent shape, with a stable ID, images, author, date and links. The same capture can also leave as a PDF, a full-page PNG/JPEG, or a single self-contained HTML file.
+* **What This App Does (Plain English):** It takes the page you are looking at — an article (including Wikipedia/general web), a Facebook post/video/reel, a Twitter/X post, a Reddit thread, a YouTube video (metadata + thumbnail + transcript), a highlighted passage, and next a Telegram channel message — and saves it into Obsidian as one note in one consistent shape, with a stable ID (`omni-...` / `xref_id`), images, author, date, links, and optional selected comments or transcripts. The same capture can also leave as a PDF, a full-page PNG/JPEG, or a single self-contained HTML file.
 * **Who It Is For:** One person, one Obsidian vault, one configured default folder (`Web Clipper Manager` or `Web Clipping`). It is not a product for a market and it needs no onboarding.
 * **How It Must Feel to Use:** Click, glance at the preview, save. Quick Save drops a clip straight into the configured folder; turning it off lets the owner pick any vault folder for that clip. No account, no sign-in, no telemetry, no cloud round-trip. When the local service is not running the tool degrades politely instead of failing — it still previews and still exports Markdown, and says plainly which parts are unavailable. A note is never silently half-written and never silently overwritten.
-* **What It Deliberately Is Not:** The clipper's job ends when the note is written. Search, tagging, collections, highlights, reading status, filing, YouTube archiving and AI all happen downstream in the owner's own workflow.
+* **What It Deliberately Is Not (Boundary With Pentagram Ecosystem):** The clipper's job is clean capture, local asset/transcript acquisition, and optional handoff into the local Pentagram ecosystem (`RAG Manager` `:27130` for indexing and last-resort Groq Whisper v3 transcription, `Obsidian`, `DeepTutor`). Downstream search, tagging, collections, reading status, and AI summarization happen in those downstream apps.
 
 ## 2. Active Features (Do Not Break)
 
@@ -21,23 +21,47 @@ Pulls the readable body out of any article page, dropping menus, ads and comment
 * **Visual / UI Behavior:** Appears in the popup preview as clean Markdown the owner can edit before saving.
 * **Verified By:** `test/run-tests.js :: check` — runs the real Readability + Turndown pipeline against `test/fixtures/article.html`.
 
-### Facebook Post Clipping
-Captures a single Facebook post's author name, profile name, post URL, full body text and images, with no comments.
-* **User Intention (Non-Negotiable):** Only the post the owner is looking at — full text, author, profile name, post link and photos. Outbound links that Facebook redirects are unwrapped.
-* **Visual / UI Behavior:** Same popup preview as every other source. Multi-photo posts arrive as individual images.
-* **Verified By:** `test/run-tests.js :: check` against `test/fixtures/facebook.html`.
+### Facebook Post Video And Reel Clipping
+Captures a single Facebook post, video, or reel with its resolved clean permalink, author name, profile link, optional text/images (for posts) or poster thumbnail (for videos/reels), with no bulk comments.
+* **User Intention (Non-Negotiable):** Only the post/video/reel the owner is looking at — clean permalink (without feed tracking params), author, profile name, and photos for normal posts or link + metadata without downloading video binaries for videos/reels. Outbound links that Facebook redirects are unwrapped.
+* **Visual / UI Behavior:** Same popup preview as every other source. Captionless reels and videos capture cleanly without throwing on missing body text; loaded comments can be picked selectively.
+* **Verified By:** `test/run-tests.js :: check` against `test/fixtures/facebook.html` and `test/fixtures/facebook-reel.html`.
 
 ### Twitter X Post Clipping
-Captures a post's author name, handle, full text, original post link and highest-resolution images, with no comments or engagement counts.
-* **User Intention (Non-Negotiable):** Highest available image resolution. When the optional FxTwitter metadata route is unavailable or disabled, the visible page is used instead.
+Captures a post's author name, handle, full text, original post link, highest-resolution images, and video metadata, with no comments or engagement counts.
+* **User Intention (Non-Negotiable):** Highest available image resolution and canonical `x.com` status URL. When the optional FxTwitter metadata route is unavailable or disabled, the visible page is used instead, including textless video tweets.
 * **Visual / UI Behavior:** Clean text and media preview; a fallback capture adds a capture-notes callout instead of failing.
-* **Verified By:** `test/run-tests.js :: check` against `test/fixtures/twitter.html`.
+* **Verified By:** `test/run-tests.js :: check` against `test/fixtures/twitter.html` and `test/fixtures/twitter-video.html`.
 
 ### Reddit Thread Clipping
-Captures a Reddit post with its gallery images and optional top comments, capped at 25 branches and reported when truncated.
-* **User Intention (Non-Negotiable):** Post title, author, URL, gallery images and body text. Comments are optional and capped so they never become the reason a clip fails.
-* **Visual / UI Behavior:** Headings per comment branch in the preview; truncation is stated in the partial-capture callout.
-* **Verified By:** `test/run-tests.js :: check` — Reddit adapter and comment-walk behaviour.
+Captures a Reddit post with its gallery images, optional user-selected comment branches, and DOM fallback (`shreddit-post` / `.thing.link`) when `.json` returns 403/429.
+* **User Intention (Non-Negotiable):** Post title, author, URL, gallery images and body text. Comments are captured as structured candidates so the owner selects only the branches worth keeping, never failing or bloating the note.
+* **Visual / UI Behavior:** Collapsible comment checklist (plus on-page picker) in the popup; selected comments render under `## Selected Comments`.
+* **Verified By:** `test/run-tests.js :: check` — Reddit JSON, DOM fallback (`test/fixtures/reddit-dom.html`), and selected comment rendering.
+
+### YouTube Direct Clip And 2 Tier Transcripts
+Captures a YouTube video (`/watch`, `youtu.be/`, `/shorts/`, `/live/`) through the single `Clip` → `renderNote` pipeline: canonical URL, title, channel/author, duration, thumbnail, description, optional selected comments, and automatic transcript extraction.
+* **User Intention (Non-Negotiable):** Tier 1 always tries native/auto subtitles first via `yt-dlp.exe` (`--skip-download --write-subs --write-auto-subs`) with zero audio download and zero quota cost; Tier 2 Groq Whisper v3 (`RAG Manager` `:27130`) is strictly an explicit two-click last resort when no captions exist.
+* **Visual / UI Behavior:** Transcript status bar in the popup with timestamp toggle and gated Whisper fallback button when `no_captions` is returned.
+* **Verified By:** `test/run-tests.js :: check` (`test/fixtures/youtube.html`) and `test/service-test.js :: check` (Tier 1 subs + gated Tier 2 mock).
+
+### Telegram Channel Single And Batch Clipping
+Captures individual messages or a user-selected batch of messages from public Telegram channel pages (`t.me/s/<channel>`), creating one Obsidian note per message.
+* **User Intention (Non-Negotiable):** Channel name, canonical message link, timestamp, text, and inline/CSS background photos — never merging multiple messages into one mutable note.
+* **Visual / UI Behavior:** Single-message preview plus a collapsible batch checklist when multiple messages are present on the channel page.
+* **Verified By:** `test/run-tests.js :: check` against `test/fixtures/telegram.html`.
+
+### Selectable Comments Across Reddit Facebook And YouTube
+Lets the owner choose specific comments via the popup checklist (`Top 5`, `None`, individual checkboxes) or the Shadow DOM on-page comment picker before saving.
+* **User Intention (Non-Negotiable):** Keep high-signal commentary without dumping noisy threads; picked comments live in `OC.pickedComments` inside the tab and never expand content-script privileges.
+* **Visual / UI Behavior:** Live preview updates immediately on checkbox toggle; on-page picker displays a floating pill with picked count and `Esc` exit.
+* **Verified By:** `test/a11y-check.js :: check` and `test/run-tests.js :: check`.
+
+### Pentagram And RAG Manager Interop
+Emits deterministic `xref_id` metadata (`xref_yt_...`, `xref_x_...`, `xref_reddit_...`, `xref_tg_...`, `xref_fb_...`, or `omni-...` fallback) and optionally notifies `RAG Manager` (`127.0.0.1:27130` `POST /v1/ingest/event`) after vault writes, keeping `ecosystem-secrets.json` tokens strictly inside `local-service`.
+* **User Intention (Non-Negotiable):** Clipped notes and transcripts immediately join the Pentagram knowledge graph without exposing local Bearer tokens to browser tabs or failing vault saves when `RAG Manager` is offline.
+* **Visual / UI Behavior:** Opt-in toggles in Options (`emitXrefId`, `syncToRagOnSave`), capability status in `hostStatus`, and `· RAG indexed` confirmation in the popup.
+* **Verified By:** `test/service-test.js :: check` (mock `:27130` online + offline degradation) and `test/run-tests.js :: check`.
 
 ### Selection Clipping
 Right-clicking a page with text selected clips only that selection into the same note format, using the same renderer.
@@ -149,14 +173,6 @@ The extension asks the service whether the target note already exists and warns 
 
 ## 3. Planned Features & App-Merge Wishlist
 
-### Telegram Channel Clipping
-Capture a single message from a public Telegram channel page (`t.me/s/<channel>`) into the same note format.
-* **User Intention:** One note per message, matching every other source. Public channel pages only — no login and no chat export.
-
-### Multi Message Telegram Selection
-Optionally clip several adjacent Telegram messages in one action, each still becoming its own note.
-* **User Intention:** Useful for a burst of short posts, without ever merging them into one mutable channel note.
-
 ### Element Picker And Element Screenshot
 Hover to highlight one part of a page, then capture just that part as Markdown or as an image.
 * **User Intention:** For pages where the useful content is one block rather than the whole document.
@@ -169,9 +185,9 @@ Reach content inside shadow roots or iframes, which the extractors currently can
 Recognise that a page is a wall rather than an article, and say so instead of saving a stub.
 * **User Intention:** A clear "this page is paywalled" beats a note containing three paragraphs and an advert.
 
-### YouTube URL Handoff And Multi Account Watch Queue
-Add a persistent, local-DB-backed YouTube watch queue grouped across YouTube accounts (surviving browser/app restarts with auto/manual watched tracking, editing, reordering, and removal) plus loopback port handoff to send YouTube URLs/queues to `DeepTutor` or other local AI/RAG apps for transcript fetching, timestamped summarization, and Obsidian/RAG ingestion.
-* **User Intention:** Capture and organize YouTube videos across accounts while browsing without losing queues on close, track what has been watched, and dispatch links over a local loopback port to downstream Pentagram apps (`DeepTutor`, `RAG Manager`, Obsidian) while keeping AI summarization outside the clipper itself.
+### YouTube Multi Account Watch Queue `[SHELVED — Indefinitely Paused]`
+Persistent local-DB-backed multi-account YouTube watch queue and queue playback tracking.
+* **Status:** Shelved / indefinitely paused by owner on 2026-12-17 in favor of direct one-`Clip` YouTube video + transcript capture.
 
 ## 4. Deliberately Removed — Do Not Re-Add
 
@@ -179,9 +195,9 @@ These were considered and cut by the owner. They are not easy wins, and they mus
 
 | Category | Removed | Why |
 |---|---|---|
-| Sources | Bluesky, Mastodon, Hacker News, LinkedIn, Instagram, Threads, WhatsApp, Slack, Discord *(YouTube full-page clipping stays out; YouTube URL handoff & watch-queue is re-scoped to *YouTube URL Handoff And Multi Account Watch Queue*)* | Not used by the owner; YouTube is handled via URL handoff & queue to downstream Pentagram apps rather than article clipping |
+| Sources | Bluesky, Mastodon, Hacker News, LinkedIn, Instagram, Threads, WhatsApp, Slack, Discord | Not used by the owner (Instagram re-confirmed excluded 2026-12-17) |
 | Metrics & callouts | Upvotes, likes, reposts, engagement callouts | Ephemeral clutter; filing and reading is done manually downstream |
-| Comments | Facebook/Twitter comments; Reddit capped and optional | Comment scraping is fragile and low-value; author, text and media take priority |
+| Comments | Unfiltered bulk comment dumps (selectable comment picking for Reddit, Facebook, and YouTube is active) | Scraping all comments is fragile and noisy; owner-selected comments + author, text, and media take priority |
 | Output formats | JSON, CSV, EPUB, DOCX, WARC, MHTML, Notion, Logseq, Joplin, Zotero/BibTeX | This is a clipper, not an export pipeline. Four formats only |
 | Destinations | WebDAV, S3, Git, Obsidian URI | One local vault, one path |
 | Organisation | Search, tags, collections, smart folders, highlights, reading status, duplicate clusters, link-rot checks, vault encryption | Done in-house downstream; building it here splits the source of truth |

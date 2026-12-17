@@ -219,6 +219,40 @@
         <span>Write directly to the vault through the local service</span>
       </label>
 
+      <h2>Transcripts (2-tier)</h2>
+      <div class="split">
+        <label>
+          <span>Preferred subtitle languages (comma-separated)</span>
+          <input id="transcriptLanguages" type="text" placeholder="en,bn" />
+        </label>
+        <label>
+          <span>Max minutes for Tier 2 Whisper fallback</span>
+          <input id="whisperMaxMinutes" type="number" min="1" max="60" step="1" placeholder="30" />
+        </label>
+      </div>
+      <label class="check">
+        <input id="autoFetchNativeTranscript" type="checkbox" />
+        <span>Fetch native subtitles/captions automatically via <code>yt-dlp</code> (Tier 1)</span>
+      </label>
+      <label class="check">
+        <input id="includeTranscriptTimestamps" type="checkbox" />
+        <span>Include <code>[MM:SS]</code> timestamps in transcript sections</span>
+      </label>
+      <label class="check">
+        <input id="allowTier2WhisperFallback" type="checkbox" />
+        <span>Allow manual last-resort Groq Whisper v3 fallback via RAG Manager (Tier 2)</span>
+      </label>
+
+      <h2>Pentagram &amp; RAG Manager</h2>
+      <label class="check">
+        <input id="emitXrefId" type="checkbox" />
+        <span>Add deterministic <code>xref_id</code> to frontmatter (alongside stable <code>omni-</code> ID)</span>
+      </label>
+      <label class="check">
+        <input id="syncToRagOnSave" type="checkbox" />
+        <span>Notify RAG Manager (<code>127.0.0.1:27130</code>) after saving a note to the vault</span>
+      </label>
+
       <h2>Local service</h2>
       <div id="hostStatus" class="notice warn" role="status" aria-live="polite">Checking…</div>
       <p class="sub">

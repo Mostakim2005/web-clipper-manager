@@ -144,6 +144,28 @@
     return map;
   };
 
+  /** Collect native <track kind="captions|subtitles"> elements from video tags in the DOM. */
+  OC.extractDomCaptionTracks = (root = document) => {
+    const tracks = [];
+    if (!root || !root.querySelectorAll) return tracks;
+    root.querySelectorAll('video track[src]').forEach((track) => {
+      const kind = (track.getAttribute('kind') || 'subtitles').toLowerCase();
+      if (kind !== 'subtitles' && kind !== 'captions') return;
+      try {
+        const url = new URL(track.getAttribute('src'), document.baseURI).href;
+        tracks.push({
+          lang: (track.getAttribute('srclang') || '').trim(),
+          label: (track.getAttribute('label') || '').trim(),
+          url,
+          kind,
+        });
+      } catch {
+        /* ignore malformed track URL */
+      }
+    });
+    return tracks;
+  };
+
   const looksLikeChrome = (url) =>
     /\/rsrc\.php\//i.test(url) || /emoji/i.test(url) || /\/images\/emoji/i.test(url);
 
@@ -219,6 +241,14 @@
       'audio',
       'template',
     ]);
+
+    td.addRule('omniFigcaption', {
+      filter: (node) => node.nodeName === 'FIGCAPTION',
+      replacement: (content) => {
+        const text = content.trim();
+        return text ? `\n\n*${text}*\n\n` : '';
+      },
+    });
 
     // Drop empty links (icons, "see more", etc.) and normalise the rest.
     td.addRule('omniLinks', {

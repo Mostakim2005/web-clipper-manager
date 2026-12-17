@@ -32,7 +32,7 @@
         Capture this page
       </button>
       <p class="hint" id="captureHint">
-        Works on articles, Facebook posts, Twitter/X posts and Reddit threads.
+        Works on articles, Facebook, Twitter/X, Reddit, YouTube and Telegram.
       </p>
       <div id="hostHint" class="notice hidden" role="status" aria-live="polite"></div>
       <button id="reconnectBtn" class="ghost hidden" type="button">Reconnect local service</button>
@@ -81,6 +81,32 @@
         <span id="duplicateText"></span>
         <label class="quick-save-row"><input id="overwriteToggle" type="checkbox" /><span>Overwrite without backup</span></label>
       </div>
+      <div id="transcriptPanel" class="sub-panel hidden" aria-label="Video transcript options">
+        <div class="sub-panel-row">
+          <span id="transcriptStatus" class="hint" role="status" aria-live="polite"></span>
+          <label class="quick-save-row">
+            <input id="timestampsToggle" type="checkbox" />
+            <span>Timestamps</span>
+          </label>
+        </div>
+        <button id="whisperBtn" class="ghost hidden" type="button">
+          Transcribe via Groq Whisper (Tier 2)
+        </button>
+      </div>
+      <details id="commentsPanel" class="sub-panel hidden">
+        <summary id="commentsSummary">Comments (0 selected)</summary>
+        <div class="sub-panel-tools">
+          <button id="commentsTop5" class="ghost small" type="button">Top 5</button>
+          <button id="commentsNone" class="ghost small" type="button">None</button>
+          <button id="pickCommentsBtn" class="ghost small" type="button">Pick on page</button>
+        </div>
+        <div id="commentsList" class="check-list" role="group" aria-label="Selectable comments"></div>
+      </details>
+      <details id="telegramBatchPanel" class="sub-panel hidden">
+        <summary id="telegramSummary">Telegram channel messages</summary>
+        <div id="telegramList" class="check-list" role="group" aria-label="Telegram messages"></div>
+        <button id="saveBatchBtn" class="ghost" type="button">Save selected as separate notes</button>
+      </details>
       <textarea id="markdown" spellcheck="false" aria-label="Markdown content"></textarea>
       <div id="renderedPreview" class="rendered-preview hidden" aria-label="Rendered Markdown preview"></div>
       <div class="actions">

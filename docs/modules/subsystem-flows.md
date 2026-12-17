@@ -44,14 +44,18 @@ flowchart TB
 
     S([Clip requested]):::startNode --> M{mode is selection?}:::processNode
     M -->|yes| SEL[Clone selected ranges]:::processNode
-    M -->|no| D{detectSource hostname}:::processNode
-    D -->|facebook.com| FB[extractFacebook scoring]:::processNode
+    M -->|no| D{detectSource URL}:::processNode
+    D -->|facebook.com| FB[extractFacebook posts and reels]:::processNode
     D -->|twitter or x| TW[extractTwitter metadata then DOM]:::processNode
-    D -->|reddit.com| RD[extractReddit plus capped comments]:::processNode
+    D -->|reddit.com| RD[extractReddit JSON or DOM fallback]:::processNode
+    D -->|youtube.com| YT[extractYouTube direct clip]:::processNode
+    D -->|t.me/s/| TG[extractTelegram single or batch]:::processNode
     D -->|anything else| AR[extractArticle Readability]:::processNode
     FB --> O[OC.extract finalises title and completeness]:::processNode
     TW --> O
     RD --> O
+    YT --> O
+    TG --> O
     AR --> O
     SEL --> O
     O -->|validation fails| ERR([Typed error to the UI]):::trapNode

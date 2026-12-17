@@ -20,6 +20,8 @@ const os = require('node:os');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const pentagram = require('./pentagram');
+const transcript = require('./transcript');
 
 const VERSION = require('../package.json').version;
 const PORT = Number(process.env.OMNI_PORT || 8787);
@@ -93,13 +95,7 @@ function requireVault(vault) {
 }
 
 function isBlockedHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  if (/^127\./.test(h) || /^10\./.test(h) || /^0\./.test(h)) return true;
-  if (/^169\.254\./.test(h) || /^192\.168\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
-  if (h === '::1' || h === '::' || /^(fc|fd|fe[89ab])/i.test(h)) return true;
-  return false;
+  return transcript.isBlockedHost(hostname);
 }
 
 async function download(url, destination) {
@@ -196,12 +192,18 @@ function inlineAssetRefs(html, assetDir) {
 /* ---------------------------------------------------------------------- ops */
 
 async function opPing() {
+  const [ragManager] = await Promise.all([pentagram.checkRagHealth(1200)]);
   return {
     service: 'omni-clipper',
     version: VERSION,
     node: process.version,
     pid: process.pid,
     uptime: Math.round(process.uptime()),
+    capabilities: {
+      ytDlp: Boolean(transcript.findYtDlp()),
+      ragManager,
+      secretsLoaded: pentagram.secretsStatus().loaded,
+    },
   };
 }
 
@@ -241,7 +243,22 @@ async function opSave(message) {
     fs.renameSync(tmpNote, notePath);
   }
 
-  return { notePath, assetsWritten, warnings, overwritten: Boolean(existing) };
+  let ragSync = { attempted: false, ok: false, status: 'disabled' };
+  if (message.syncToRag === true) {
+    ragSync = await pentagram.notifyRagEvent({
+      filePath: notePath,
+      xrefId: message.ragMeta?.xrefId || null,
+    });
+    if (!ragSync.ok && ragSync.error) {
+      warnings.push(`RAG Manager sync (${ragSync.status}): ${ragSync.error}`);
+    }
+  }
+
+  return { notePath, assetsWritten, warnings, overwritten: Boolean(existing), ragSync };
+}
+
+async function opTranscript(message) {
+  return transcript.fetchTranscript(message);
 }
 
 function findChrome() {
@@ -446,6 +463,8 @@ async function dispatch(message) {
       return opPickFolder(message);
     case 'pdf':
       return opPdf(message);
+    case 'transcript':
+      return opTranscript(message);
     default:
       throw new Error(`Unknown op: ${message.op}`);
   }

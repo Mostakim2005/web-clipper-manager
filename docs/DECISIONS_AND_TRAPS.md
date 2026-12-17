@@ -57,11 +57,11 @@ On 2026-11-07 the owner settled the destination and note shape: one configured v
 * **Chosen Over Rejected:** A single configurable folder with a toggle, instead of per-source subfolder trees plus append/merge pipelines and metric callouts.
 * **Code Anchors:** `extension/src/lib/render.js :: renderNote`, `extension/src/lib/render.js :: buildNoteFilename`
 
-### Scope Exclusion YouTube
-YouTube is explicitly out of scope because Obsidian already embeds video natively and the owner keeps a separate YouTube workflow.
+### Scope Override YouTube Direct Clip And 2 Tier Transcripts
+On 2026-12-17 the owner overrode the prior YouTube exclusion: direct YouTube clipping (title, thumbnail, canonical link, and transcript) is now in scope via the single `Clip` -> `renderNote` pipeline, while the multi-account YouTube watch queue in `docs/PRODUCT.md` is `[SHELVED]` indefinitely.
 * **Decision Maker:** `[DECIDED BY: HUMAN]`
-* **Chosen Over Rejected:** A transcript/chapter extractor would duplicate a workflow the owner already runs elsewhere. Only three hostname rules plus the article fallback exist, on purpose.
-* **Code Anchors:** `extension/src/content/extract.js :: OC.detectSource`
+* **Chosen Over Rejected:** Direct single-video `Clip` notes + 2-tier subtitle-first transcript extraction (native captions via `yt-dlp` first; Groq Whisper v3 via `RAG Manager` `:27130` strictly as a quota-preserving last resort across video/audio sites), instead of building a persistent multi-account watch-queue database or burning Groq Whisper quota on videos that already have captions.
+* **Code Anchors:** `extension/src/content/extract.js :: OC.detectSource`, `local-service/host.js :: dispatch`
 
 ### Telegram One Note Per Message
 Telegram clips from public channel pages (`t.me/s/<channel>`) produce one note per message, preserving the one-capture-one-note pipeline.
@@ -75,14 +75,14 @@ Upvotes, likes, reposts and the old engagement callout are dropped, and the rend
 * **Chosen Over Rejected:** Metrics age immediately and clutter a personal knowledge base; scraping them also added a fragile, constantly changing parse per source.
 * **Code Anchors:** `extension/src/lib/render.js :: renderNote`
 
-### Social Posts No Comments Policy
-Facebook and Twitter capture only post content, with no comments; Reddit comments stay optional and capped.
+### Social Posts No Bulk Comments Policy
+Facebook, Twitter, Reddit, and YouTube never dump unfiltered comment threads; Reddit stays capped/optional, and planned comment support focuses on user-selected comments/branches.
 * **Decision Maker:** `[DECIDED BY: HUMAN]`
-* **Chosen Over Rejected:** Deep comment scraping breaks whenever the site changes and rarely earns its maintenance cost. Reddit's JSON view makes a bounded walk cheap, so it is kept behind a cap.
-* **Code Anchors:** `extension/src/content/extract.js :: extractFacebook`, `extension/src/content/extract.js :: extractTwitter`, `extension/src/content/extract.js :: redditComments`
+* **Chosen Over Rejected:** Deep comment scraping breaks whenever the site changes and clutters notes. Allowing selective picking of specific comments/branches gives high signal without turning the vault into a noisy thread mirror.
+* **Code Anchors:** `extension/src/content/extract.js :: extractFacebook`, `extension/src/content/extract.js :: extractTwitter`, `extension/src/content/extract.js :: collectRedditComments`
 
 ### Deliberately Narrow Scope
-Scope is five sources, four formats and two browsers, and the pruning is permanent rather than a phase.
+Scope is focused on Facebook, Twitter/X, Reddit, YouTube, Telegram (`t.me/s/`), and general web/Wikipedia articles, four formats, and two browsers (`docs/PRODUCT.md` §4 records permanently excluded sources such as Instagram).
 * **Decision Maker:** `[DECIDED BY: HUMAN]`
 * **Chosen Over Rejected:** Adding whatever is easy turns five failure modes into twenty. The written removal table in `docs/PRODUCT.md` §4 is read before anything new is proposed.
 * **Code Anchors:** `extension/src/content/extract.js :: OC.detectSource`
@@ -158,13 +158,13 @@ Keyboard commands, the side panel and a pre-save existence check were adopted as
 * **Protected Code Anchors:** `extension/src/content/extract.js :: extractArticle`, `extension/src/lib/render.js :: renderNote`
 
 ### Renderer Follows Owner Decisions
-**NEVER** re-introduce engagement callouts, per-source subfolder trees or YouTube adapters against the owner's settled decisions.
-* **Strict Rule:** **NEVER** add unsolicited format "enhancements". One configured folder, Quick Save or manual selection, no engagement callouts, one note per Telegram message.
-* **Why This Trap Exists:** The owner settled these questions on 2026-11-07 to keep personal knowledge management simple. Improvised changes violate that intent and clutter the vault.
+**NEVER** re-introduce engagement callouts, per-source subfolder trees, or shelved/removed sources (such as Instagram or the shelved multi-account YouTube watch queue) against the owner's settled decisions.
+* **Strict Rule:** **NEVER** add unsolicited format "enhancements". One configured folder, Quick Save or manual selection, no engagement callouts, one note per Telegram message, and one `Clip` -> `renderNote` path for YouTube.
+* **Why This Trap Exists:** The owner settled these questions to keep personal knowledge management simple and focused on capture + Pentagram handoff. Improvised changes violate that intent and clutter the vault.
 * **Protected Code Anchors:** `extension/src/lib/render.js :: renderNote`, `extension/src/lib/render.js :: attachmentDir`
 
 ### Rejected Features Are Not Easy Wins
-**NEVER** re-propose YouTube, Bluesky, Mastodon, Hacker News, Notion, Logseq, Joplin, JSON/CSV export, Safari, Firefox or the automation layer.
+**NEVER** re-propose Instagram, Bluesky, Mastodon, Hacker News, Notion, Logseq, Joplin, JSON/CSV export, Safari, Firefox, or the shelved multi-account watch queue without explicit owner approval.
 * **Strict Rule:** **NEVER** add a source, format, destination or browser that `docs/PRODUCT.md` §4 lists as removed. If one genuinely seems necessary, ask first — do not add it and mention it afterwards.
 * **Why This Trap Exists:** Each was considered and rejected by the owner. They look like quick wins and are not: each adds a permanent failure mode to a tool whose value is that it is small and finished.
 * **Protected Code Anchors:** `extension/src/content/extract.js :: OC.detectSource`

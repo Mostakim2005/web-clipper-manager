@@ -1,15 +1,14 @@
 # Web Clipper Manager
 
-Clip a **Facebook post**, a **Twitter/X post**, a **Reddit thread**, a **web article**
+Clip a **Facebook post, video, or reel**, a **Twitter/X post**, a **Reddit thread**, a **YouTube video** (metadata + thumbnail + transcript), a **public Telegram channel message** (`t.me/s/<channel>`), a **web article** (including Wikipedia),
 or a **text selection** into the same Obsidian-ready Markdown note — with a stable
-ID, images, author, date and links — or export it as **PDF**, **full-page PNG/JPEG**,
+ID (`omni-...` + Pentagram `xref_id`), images, author, date, selected comments, and links — or export it as **PDF**, **full-page PNG/JPEG**,
 or a **self-contained HTML archive**.
 
 Everything runs locally. No accounts, no telemetry, no cloud.
 
-**Scope:** four built sources (article, Facebook, Twitter/X, Reddit) plus Telegram
-as the fifth, four output formats, and Edge/Chrome only — with selection clipping
-as a capture mode rather than a sixth source. YouTube is explicitly out of scope.
+**Scope:** six sources (article, Facebook, Twitter/X, Reddit, YouTube direct clip, Telegram public channels), four output formats, and Edge/Chrome only — with selection clipping
+as a capture mode rather than a seventh source, 2-tier subtitle-first transcripts (`yt-dlp` captions first, `RAG Manager` `:27130` Groq Whisper v3 strictly last resort), and optional `RAG Manager` live indexing on vault save.
 Organisation, tagging, search and AI are handled downstream, not here. The
 authoritative in/out list lives in [`docs/PRODUCT.md`](docs/PRODUCT.md) §4.
 
@@ -19,13 +18,17 @@ authoritative in/out list lives in [`docs/PRODUCT.md`](docs/PRODUCT.md) §4.
 
 | | Capability | Detail |
 |---|---|---|
-| ✅ | Article | Title, author, date, body, images, code, lists, quotes |
-| ✅ | Facebook post | Text, author, timestamp, photos, unwrapped outbound links |
-| ✅ | Twitter / X post | Text, author, handle, date, original-resolution images (optional FxTwitter metadata or DOM-only) |
-| ✅ | Reddit post | Title, selftext, author, subreddit, gallery images, capped top comments |
+| ✅ | Article / Wikipedia | Title, author, date, body, images, figcaptions, code, lists, quotes (strips wiki edit chrome) |
+| ✅ | Facebook | Posts (text + photos + unwrapped links) and captionless Reels/Videos (clean permalink, author, poster thumbnail, caption hooks) |
+| ✅ | Twitter / X | Text, author, handle, date, original-resolution images, video detection (FxTwitter metadata or DOM fallback) |
+| ✅ | Reddit | Title, selftext, author, subreddit, gallery images, DOM fallback on 403/429, selectable comment checklist |
+| ✅ | YouTube direct clip | Canonical video link, title, channel, thumbnail, description, Tier 1 native captions (`yt-dlp`), gated Tier 2 Whisper fallback, selectable comments |
+| ✅ | Telegram channels | Public `t.me/s/<channel>` single-message capture and multi-message batch save (one note per message) |
+| ✅ | Selectable comments | Popup checklist (`Top 5` / `None` / individual) + Shadow DOM on-page comment picker for Reddit, Facebook, and YouTube |
 | ✅ | Text selection | Right-click a highlighted passage to clip just that part |
 | ✅ | One format | Single normalized `Clip` → one renderer, identical skeleton for all sources |
-| ✅ | Stable `id` | `omni-<hash of canonical URL>` in frontmatter — same page ⇒ same ID |
+| ✅ | Stable `id` & `xref_id` | `omni-<hash>` + deterministic Pentagram `xref_id` (`xref_yt_...`, `xref_x_...`, etc.) in frontmatter |
+| ✅ | Pentagram interop | Optional `POST /v1/ingest/event` to `RAG Manager` (`127.0.0.1:27130`) on save; secrets stay on disk in `local-service` |
 | ✅ | Vault folder picker | Browse dialogs for vault, notes folder, attachments folder |
 | ✅ | Quick Save | Toggle saving straight into the configured folder, or pick a folder per clip |
 | ✅ | Separate note/asset locations | Notes folder and attachments folder are independent settings |
@@ -46,13 +49,13 @@ Verified by five suites: syntax/manifest, accessibility/wiring, extraction/rende
 
 ### Not built, on purpose
 
-Bluesky, Mastodon, Hacker News, LinkedIn, Instagram, Threads, WhatsApp, Slack and
+Instagram, Bluesky, Mastodon, Hacker News, LinkedIn, Threads, WhatsApp, Slack and
 Discord are out. So are JSON/CSV/EPUB/DOCX/WARC exports, Notion/Logseq/Joplin
 targets, search, tags, highlights, reading status, AI features, Firefox and
 Safari. [`docs/PRODUCT.md`](docs/PRODUCT.md) §4 records why, so a future session
 does not re-add them.
 
-Telegram (public channels) is in scope and next to build. YouTube is out of scope.
+The multi-account YouTube watch queue is shelved indefinitely in favor of direct YouTube video + transcript clipping.
 
 ---
 
