@@ -883,9 +883,9 @@
     const seen = new Set();
 
     const extractCommentNode = (node, depth, fallbackId) => {
-      const authorEl = node.querySelector('#author-text, a#author-text, [id="author-text"]');
-      const bodyEl = node.querySelector('#content-text, yt-attributed-string#content-text');
-      const timeLink = node.querySelector('#published-time-text a, a[href*="lc="]');
+      const authorEl = node.querySelector('[id="author-text"]');
+      const bodyEl = node.querySelector('[id="content-text"]');
+      const timeLink = node.querySelector('[id="published-time-text"] a, a[href*="lc="]');
       const body = OC.textOf(bodyEl);
       if (!body) return;
 
@@ -920,7 +920,7 @@
       if (out.length >= 30) return;
       const top = thread.querySelector('ytd-comment-view-model#comment, ytd-comment-renderer#comment') || thread;
       extractCommentNode(top, 0, `yt-c-${idx}`);
-      thread.querySelectorAll('#replies ytd-comment-view-model, #replies ytd-comment-renderer').forEach((reply, rIdx) => {
+      thread.querySelectorAll('[id="replies"] ytd-comment-view-model, [id="replies"] ytd-comment-renderer').forEach((reply, rIdx) => {
         if (out.length >= 30) return;
         extractCommentNode(reply, 1, `yt-c-${idx}-r${rIdx}`);
       });
@@ -1271,9 +1271,9 @@
 
   function extractCommentSnapshot(el, source, index) {
     if (source === 'youtube') {
-      const authorEl = el.querySelector('#author-text, a#author-text');
-      const bodyEl = el.querySelector('#content-text, yt-attributed-string#content-text');
-      const linkEl = el.querySelector('#published-time-text a, a[href*="lc="]');
+      const authorEl = el.querySelector('[id="author-text"]');
+      const bodyEl = el.querySelector('[id="content-text"]');
+      const linkEl = el.querySelector('[id="published-time-text"] a, a[href*="lc="]');
       const body = OC.textOf(bodyEl) || OC.textOf(el).slice(0, 600);
       const handle = OC.textOf(authorEl).slice(0, 80);
       let url = '';
