@@ -105,6 +105,17 @@ Keyboard commands, the side panel and a pre-save existence check were adopted as
 * **Chosen Over Rejected:** Each addition reuses an existing message or service operation; none introduced a new note format, destination or stateful merge engine.
 * **Code Anchors:** `extension/manifest.json :: commands`, `extension/src/pages/popup.js :: sidePanelBtn`, `local-service/host.js :: opExists`
 
+### Node Host Orchestration And RAG Transcribe Boundary
+Local transcript extraction (`yt-dlp.exe`) and `RAG Manager` (`:27130`) communication live 100% in Node inside `local-service/`, calling `POST /v1/transcribe` (`file_path`) for last-resort Groq Whisper v3 and `source_app: "obsidian"` on `/v1/ingest/event`.
+* **Status:** Active
+* **Provenance:** `[Explicit]` + `[Verified]`
+* **Decision Maker:** `[DECIDED BY: AGENT - Approved by Human]`
+* **Rejected / Waived (Tombstones — Do Not Re-Propose):**
+  * Spawning a Python helper subprocess from `host.js` (unnecessary runtime/IPC overhead on top of `yt-dlp.exe` and Node 20 `fetch`).
+  * Posting `{ url, mode: 'transcribe_only', source_app: 'web-clipper-manager' }` to `RAG Manager` `/v1/ingest/media` (rejected: `/v1/ingest/media` requires a local `file_path`, rejects unknown `source_app` with HTTP 422, and indexes ephemeral temp audio into SQLite without returning transcript text).
+  * Reading `%USERPROFILE%\.pentagram\ecosystem-secrets.json` (wrong path; canonical path is `ecosystem-registry.json` `paths.secretsFile` / `~/.local/share/ecosystem-secrets.json` with `Authorization: Bearer <tokens.ragManager>`).
+* **Code Anchors:** `local-service/transcript.js :: fetchTranscript`, `local-service/pentagram.js :: notifyRagEvent`, `local-service/pentagram.js :: requestWhisperTier2`
+
 ---
 
 ## 2. Do-Not-Touch Engineering Landmines (Traps)
@@ -186,3 +197,15 @@ Keyboard commands, the side panel and a pre-save existence check were adopted as
 * **Strict Rule:** Always specify `process.platform === 'win32' ? 'junction' : 'dir'` when creating directory reparse points in tests.
 * **Why This Trap Exists:** Windows needs Administrator rights or Developer Mode for standard directory symlinks and throws `EPERM`. NTFS junctions need no elevation and exercise the same `fs.realpathSync` traversal defence.
 * **Protected Code Anchors:** `test/service-test.js :: fs.symlinkSync`
+
+### Repeated Element IDs In Jsdom Selectors
+**NEVER** use `#id` selectors inside `node.querySelector(...)` on third-party DOMs where pages repeat the same `id` attribute (such as YouTube comment nodes).
+* **Strict Rule:** Always use attribute selectors (`[id="author-text"]`, `[id="content-text"]`, `[id="replies"]`) instead of `#id` when querying inside comment subtrees.
+* **Why This Trap Exists:** Chromium's Blink matches within the subtree, whereas `jsdom`'s `nwsapi` engine resolves `#id` via `document.getElementById()` (returning only the first element in the document) and returns `null` for every subsequent comment node in `npm test`.
+* **Protected Code Anchors:** `extension/src/content/extract.js :: harvestYouTubeComments`, `extension/src/content/extract.js :: extractCommentSnapshot`
+
+### Uppercase Array Constants In A11y Test
+**NEVER** declare non-DOM string arrays with `const UPPER_CASE = [...]` inside `popup.js` or `options.js`.
+* **Strict Rule:** Reserve `const UPPER_CASE = [...]` in page scripts strictly for HTML element `id` lists; name non-DOM arrays in camelCase.
+* **Why This Trap Exists:** The markup wiring test scans every `const [A-Z_]+ = [...]` literal and fails if any entry is not an element `id` in the corresponding HTML page.
+* **Protected Code Anchors:** `test/a11y-check.js :: check`, `extension/src/pages/options.js :: TEXT_FIELDS`
